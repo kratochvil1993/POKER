@@ -1,5 +1,5 @@
-const CACHE_NAME = 'poker-v2';
-const CDN_ORIGIN = 'https://cdn.jsdelivr.net';
+const CACHE_NAME = 'poker-v3';
+const CDN_ORIGINS = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const APP_SHELL = [
   './',
   'index.html',
@@ -78,5 +78,5 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) event.respondWith(networkFirst(request));
-  else if (url.origin === CDN_ORIGIN) event.respondWith(cacheFirst(request));
+  else if (CDN_ORIGINS.includes(url.origin)) event.respondWith(cacheFirst(request));
 });

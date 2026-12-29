@@ -4,13 +4,6 @@
 
   const SUIT_SYMBOLS = ['♠', '♥', '♦', '♣'];
   const RANK_LABELS = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-  const AVATARS = {
-    human: '🙂',
-    'tight-passive': '🧐',
-    'loose-aggressive': '🔥',
-    bluffer: '🎭',
-    calculator: '🧮',
-  };
   const PERSONALITY_LABELS = {
     'tight-passive': 'Opatrný',
     'loose-aggressive': 'Divoch',
@@ -19,11 +12,11 @@
   };
 
   const SEAT_LAYOUTS = {
-    2: [[50, 85], [50, 13]],
-    3: [[50, 85], [17, 27], [83, 27]],
-    4: [[50, 85], [14, 63], [50, 13], [86, 63]],
-    5: [[50, 85], [14, 63], [26, 17], [74, 17], [86, 63]],
-    6: [[50, 85], [14, 67], [14, 31], [50, 11], [86, 31], [86, 67]],
+    2: [[50, 83], [50, 16]],
+    3: [[50, 83], [17, 27], [83, 27]],
+    4: [[50, 83], [14, 66], [50, 16], [86, 66]],
+    5: [[50, 83], [14, 66], [24, 19], [76, 19], [86, 66]],
+    6: [[50, 83], [14, 66], [14, 30], [50, 15], [86, 30], [86, 66]],
   };
 
   function cardKey(card) {
@@ -50,7 +43,7 @@
   function fillCardFace(element, card) {
     const face = element.querySelector('.pcard-face');
     const suit = SUIT_SYMBOLS[card.suit];
-    face.classList.toggle('red', card.suit === 1 || card.suit === 2);
+    face.dataset.suit = card.suit;
     face.querySelector('.cr').textContent = rankLabel(card.rank);
     face.querySelector('.cs').textContent = suit;
     face.querySelector('.cc').textContent = suit;
@@ -111,7 +104,7 @@
       this.seats.clear();
       this.humanId = humanId;
 
-      this.potEl = h('div', { class: 'pot' }, h('span', { class: 'pot-chip' }), h('span', { class: 'pot-label' }, 'Pot'), h('strong', { class: 'pot-value' }, '0'));
+      this.potEl = h('div', { class: 'pot' }, h('span', { class: 'pot-label' }, 'Pot'), h('strong', { class: 'pot-value' }, '0'));
       this.communityEl = h('div', { class: 'community' });
       this.communityCards = [];
       for (let i = 0; i < 5; i++) {
@@ -136,25 +129,27 @@
         const dealerEl = h('div', { class: 'dealer-btn', hidden: true, title: 'Dealer' }, 'D');
         const blindEl = h('div', { class: 'blind-tag', hidden: true });
         const handEl = h('div', { class: 'seat-hand', hidden: true });
-        const avatarEl = h('div', { class: 'avatar' }, isHuman ? AVATARS.human : AVATARS[player.personality] || '🙂');
-        const pill = h('div', { class: 'seat-pill' }, avatarEl, h('div', { class: 'seat-text' }, nameEl, stackEl), tagEl);
+        const avatarEl = h('div', { class: 'avatar' }, player.name.trim().charAt(0).toUpperCase());
+        const pill = h('div', { class: 'seat-pill' }, avatarEl, h('div', { class: 'seat-text' }, nameEl, stackEl), tagEl, dealerEl, blindEl);
         const seatEl = h(
           'div',
           {
-            class: 'seat ' + (y < 50 ? 'upper ' : 'lower ') + (isHuman ? 'human' : 'bot'),
+            class: 'seat ' + (isHuman ? 'human' : 'bot'),
             style: `left:${x}%;top:${y}%`,
             dataset: { id: player.id },
           },
           h('div', { class: 'seat-cards' }, holeCards),
           pill,
-          dealerEl,
-          blindEl,
           handEl
         );
         const pull = isHuman ? 0.52 : 0.46;
+        // Horní boční hráči mají žetony níž a víc u kraje, aby nezakryly pot.
+        const upperSide = y < 40 && x !== 50;
+        const betX = x + (50 - x) * (upperSide ? 0.35 : pull);
+        const betY = upperSide ? y + 10.5 : y + (50 - y) * pull;
         const betEl = h(
           'div',
-          { class: 'bet-chip', hidden: true, style: `left:${x + (50 - x) * pull}%;top:${y + (50 - y) * pull}%` },
+          { class: 'bet-chip', hidden: true, style: `left:${betX}%;top:${betY}%` },
           h('span', { class: 'bet-act' }),
           h('span', { class: 'bet-amt' })
         );
@@ -196,14 +191,16 @@
         seat.handEl.textContent = handName;
         seat.handEl.classList.toggle('winning', ui.winnerIds.has(player.id));
 
-        seat.tagEl.hidden = !(player.inHand && player.allIn && !player.folded);
-        seat.tagEl.textContent = 'ALL-IN';
-
         const label = ui.actionLabels[player.id] || '';
         const hasBet = player.bet > 0 && game.stage !== 'finished';
-        seat.betEl.hidden = !(hasBet || label);
-        seat.betEl.classList.toggle('only-label', !hasBet);
-        seat.betEl.classList.toggle('is-fold', label === 'Fold');
+        const allIn = player.inHand && player.allIn && !player.folded;
+        // Akce bez sázky (Fold, Check…) se ukazuje přímo u hráče, žetony jen se sázkou.
+        const tagText = allIn ? 'All-in' : hasBet ? '' : label;
+        seat.tagEl.hidden = !tagText;
+        seat.tagEl.textContent = tagText;
+        seat.tagEl.classList.toggle('is-allin', allIn);
+
+        seat.betEl.hidden = !hasBet;
         seat.betEl.querySelector('.bet-act').textContent = label;
         seat.betEl.querySelector('.bet-amt').textContent = hasBet ? formatChips(player.bet) : '';
 
@@ -262,5 +259,5 @@
 
   Poker.TableView = TableView;
   Poker.CardView = { createCardElement, setCard };
-  Poker.TableConsts = { PERSONALITY_LABELS, AVATARS, cardKey };
+  Poker.TableConsts = { PERSONALITY_LABELS, cardKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
