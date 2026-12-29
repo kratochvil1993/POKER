@@ -1,4 +1,4 @@
-const CACHE_NAME = 'poker-v3';
+const CACHE_NAME = 'poker-v4';
 const CDN_ORIGINS = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const APP_SHELL = [
   './',
